@@ -32,3 +32,6 @@ __pycache__/
 *.aux.xml
 output.pdf
 output.pdf
+
+# 推論用モデル（大容量の .pth）
+google-image-downloader/inference/models/
