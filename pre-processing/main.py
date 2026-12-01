@@ -11,9 +11,9 @@ from pathlib import Path
 from types import ModuleType
 
 
-# HDD_ROOT = Path("/Volumes/HDPH-UTV")
-SSD_ROOT = Path("/Volumes/T7 Touch")
-INPUT_ROOT = SSD_ROOT / "google-satellite-image"
+HDD_ROOT = Path("/Volumes/HDPH-UTV")
+SSD_ROOT = Path("/Volumes/T7 Touch/Parking_Google")
+INPUT_ROOT = HDD_ROOT / "google-satellite-image"
 OUTPUT_ROOT = SSD_ROOT / "pre-processing"
 
 
@@ -71,7 +71,7 @@ def run_all_cities() -> None:
 
 if __name__ == "__main__":
 	# CITY に以下のいずれかを設定（"all" or "浦安市".etc）
-	CITY = "all"
+	CITY = "酒々井町"
 	if CITY == "all":
 		run_all_cities()
 	else:

@@ -31,8 +31,7 @@ warnings.filterwarnings("ignore")
 BASE_DIR = Path(__file__).resolve().parent
 
 # 【P2】models フォルダ内のモデルのファイル名で指定する
-# MODEL_NAME = "r50_imnet_aug-rotation-flip_sche_lr1e-4_s0_best.pth"
-MODEL_NAME = "r50_imnet_aug-rotation-flip_sche_lr2e-4_s43_best.pth"
+MODEL_NAME = "r50_imnet_aug-rotation-flip_sche_lr1e-4_s0_20261122_090440_best.pth"
 ENCODER_NAME = "resnet50"   # 【P1】学習時と同じエンコーダ（違うと読み込み時にエラーで止まる）
 
 MODEL_FILE = BASE_DIR / "models" / MODEL_NAME

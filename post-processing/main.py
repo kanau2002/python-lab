@@ -5,14 +5,12 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-SSD_ROOT = Path("/Volumes/T7 Touch")
-INPUT_ROOT = SSD_ROOT / "Parking_Google" / "predicted-mask"
-OUTPUT_ROOT = SSD_ROOT / "Parking_Google" / "post-processing"
-# INPUT_ROOT = SSD_ROOT / "PV/predicted-mask" # PV
-# OUTPUT_ROOT = SSD_ROOT / "PV/post-processing" # PV
+SSD_ROOT = Path("/Volumes/T7 Touch/Parking_Google")
+INPUT_ROOT = SSD_ROOT / "predicted-mask"
+OUTPUT_ROOT = SSD_ROOT / "post-processing"
 
 # overlay-cropper
-GROUP_SIZE_FOR_CROP = 35
+GROUP_SIZE_FOR_CROP = 22
 
 # mask-vectorizer
 MORPH_OPEN_ITER = 1
