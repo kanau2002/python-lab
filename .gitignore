@@ -34,4 +34,4 @@ output.pdf
 output.pdf
 
 # 推論用モデル（大容量の .pth）
-others/inference/models/
+inference/models/
