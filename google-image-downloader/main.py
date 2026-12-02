@@ -2,13 +2,14 @@ from pathlib import Path
 from util.tiles_coordinate_calculator import get_tiles_in_city
 from util.google_map_tiles_downloader import GoogleMapTilesDownloader
 
-OUTPUT_ROOT = Path("/Volumes/T7 Touch/google-satellite-image")
-# OUTPUT_ROOT = Path(__file__).parent / "output"
+HDD_ROOT = Path("/Volumes/HDPH-UTV")
+# SSD_ROOT = Path("/Volumes/T7 Touch")
+OUTPUT_ROOT = HDD_ROOT / "Google/1_google-satellite-image"
 CHECK_START = "all"
 MAX_TILES = "99800"
 
 def main():
-    city_name = "君津市"
+    city_name = "酒々井町"
     zoom_level = 20
     
     tiles = get_tiles_in_city(city_name, zoom_level)

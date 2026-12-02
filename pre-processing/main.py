@@ -12,9 +12,9 @@ from types import ModuleType
 
 
 HDD_ROOT = Path("/Volumes/HDPH-UTV")
-SSD_ROOT = Path("/Volumes/T7 Touch/Parking_Google")
-INPUT_ROOT = HDD_ROOT / "google-satellite-image"
-OUTPUT_ROOT = SSD_ROOT / "pre-processing"
+SSD_ROOT = Path("/Volumes/T7 Touch")
+INPUT_ROOT = HDD_ROOT / "Google/1_google-satellite-image"
+OUTPUT_ROOT = SSD_ROOT / "Google/2_pre-processing"
 
 
 def _load_module(module_name: str, file_path: Path) -> ModuleType:

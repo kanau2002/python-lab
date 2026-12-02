@@ -41,9 +41,9 @@ REGION_LIST = [
 	"酒々井町",
 ]
 
-SSD_ROOT = Path("/Volumes/T7 Touch/Parking_Google")
-INPUT_ROOT = SSD_ROOT / "pre-processing"
-OUTPUT_ROOT = SSD_ROOT / "predicted-mask"
+SSD_ROOT = Path("/Volumes/T7 Touch")
+INPUT_ROOT = SSD_ROOT / "Google/2_pre-processing"
+OUTPUT_ROOT = SSD_ROOT / "Google/Parking/3_inference"
 
 IMAGE_PATTERN = "*.tif"
 CONFIDENCE_THRESHOLD = 0.5
