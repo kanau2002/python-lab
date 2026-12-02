@@ -12,6 +12,9 @@ from shapely.ops import unary_union
 
 plt.rcParams["font.family"] = "Hiragino Sans"
 
+# Resolve relative paths against this script's folder, not the launch directory
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
 os.makedirs("output", exist_ok=True)
 
 TOWN_NAME = "酒々井町"

@@ -1,6 +1,6 @@
 # GeoTIFF の駐車場検出を一括推論するスクリプト（Google Colab 版からのローカル移植）。
 # 学習コード（Epoch.ipynb v3）で保存したモデル（smp の U-Net + PadToMultiple）を使い、
-# input/<地域名>/*.tif を推論して output/<モデル名>/<地域名>/*.tif に二値マスクとして保存する。
+# <SSD>/pre-processing/<地域名>/*.tif を推論して <SSD>/predicted-mask/<地域名>/*.tif に二値マスクとして保存する。
 # 【P1】などの記号は、Colab 版のレビュー反映箇所の項目 ID。
 
 from __future__ import annotations
@@ -35,15 +35,15 @@ MODEL_NAME = "r50_imnet_aug-rotation-flip_sche_lr1e-4_s0_20261122_090440_best.pt
 ENCODER_NAME = "resnet50"   # 【P1】学習時と同じエンコーダ（違うと読み込み時にエラーで止まる）
 
 MODEL_FILE = BASE_DIR / "models" / MODEL_NAME
-MODEL_STEM = Path(MODEL_NAME).stem
 
-# 一括実行したい地域名をここに列挙（input/<地域名>/ に GeoTIFF を置く）
+# 一括実行したい地域名をここに列挙（<SSD>/pre-processing/<地域名>/ の GeoTIFF を読む）
 REGION_LIST = [
 	"酒々井町",
 ]
 
-INPUT_ROOT = BASE_DIR / "input"
-OUTPUT_ROOT = BASE_DIR / "output" / MODEL_STEM   # 【P5】モデル名ごとに出力を分ける
+SSD_ROOT = Path("/Volumes/T7 Touch/Parking_Google")
+INPUT_ROOT = SSD_ROOT / "pre-processing"
+OUTPUT_ROOT = SSD_ROOT / "predicted-mask"
 
 IMAGE_PATTERN = "*.tif"
 CONFIDENCE_THRESHOLD = 0.5
