@@ -28,6 +28,9 @@ warnings.filterwarnings("ignore")
 # =============================
 # Parameters
 # =============================
+# 処理する地域（"all" or "浦安市".etc）
+CITY = "all"
+
 BASE_DIR = Path(__file__).resolve().parent
 
 # 【P2】models フォルダ内のモデルのファイル名で指定する
@@ -35,11 +38,6 @@ MODEL_NAME = "r50_imnet_aug-rotation-flip_sche_lr1e-4_s0_20261122_090440_best.pt
 ENCODER_NAME = "resnet50"   # 【P1】学習時と同じエンコーダ（違うと読み込み時にエラーで止まる）
 
 MODEL_FILE = BASE_DIR / "models" / MODEL_NAME
-
-# 一括実行したい地域名をここに列挙（<SSD>/pre-processing/<地域名>/ の GeoTIFF を読む）
-REGION_LIST = [
-	"酒々井町",
-]
 
 SSD_ROOT = Path("/Volumes/T7 Touch")
 INPUT_ROOT = SSD_ROOT / "Google/2_pre-processing"
@@ -195,9 +193,20 @@ def run(model_file: Path, input_root: Path, output_root: Path, regions: list[str
 	return failed_regions
 
 
-def main() -> None:
-	run(MODEL_FILE, INPUT_ROOT, OUTPUT_ROOT, REGION_LIST)
+def run_city(city: str) -> None:
+	run(MODEL_FILE, INPUT_ROOT, OUTPUT_ROOT, [city])
+
+
+def run_all_cities() -> None:
+	if not INPUT_ROOT.exists():
+		raise FileNotFoundError(f"Input root not found: {INPUT_ROOT}")
+
+	cities = [d.name for d in sorted(INPUT_ROOT.iterdir()) if d.is_dir()]
+	run(MODEL_FILE, INPUT_ROOT, OUTPUT_ROOT, cities)
 
 
 if __name__ == "__main__":
-	main()
+	if CITY == "all":
+		run_all_cities()
+	else:
+		run_city(CITY)

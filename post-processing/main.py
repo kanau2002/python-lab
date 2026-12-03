@@ -5,6 +5,9 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+# 処理する地域（"all" or "浦安市".etc）
+CITY = "all"
+
 SSD_ROOT = Path("/Volumes/T7 Touch")
 INPUT_ROOT = SSD_ROOT / "Google/Parking/3_inference"
 OUTPUT_ROOT = SSD_ROOT / "Google/Parking/4_post-processing"
@@ -119,8 +122,6 @@ def run_all_cities() -> None:
 
 
 if __name__ == "__main__":
-	# CITY に以下のいずれかを設定（"all" or "浦安市".etc）
-	CITY = "all"
 	if CITY == "all":
 		run_all_cities()
 	else:
