@@ -7,7 +7,6 @@ CITY = "酒々井町"
 ZOOM_LEVEL = 20
 
 HDD_ROOT = Path("/Volumes/HDPH-UTV")
-# SSD_ROOT = Path("/Volumes/T7 Touch")
 OUTPUT_ROOT = HDD_ROOT / "Google/1_google-satellite-image"
 CHECK_START = "all"
 MAX_TILES = "99800"

@@ -35,6 +35,7 @@ BASE_DIR = Path(__file__).resolve().parent
 
 # 【P2】models フォルダ内のモデルのファイル名で指定する
 MODEL_NAME = "r50_imnet_aug-rotation-flip_sche_lr1e-4_s0_20261122_090440_best.pth"
+# MODEL_NAME = "PV_r50_imnet_aug-rotation-flip_sche_lr1e-4_s0_20261206_135409_best.pth"	# PV
 ENCODER_NAME = "resnet50"   # 【P1】学習時と同じエンコーダ（違うと読み込み時にエラーで止まる）
 
 MODEL_FILE = BASE_DIR / "models" / MODEL_NAME
@@ -42,6 +43,7 @@ MODEL_FILE = BASE_DIR / "models" / MODEL_NAME
 SSD_ROOT = Path("/Volumes/T7 Touch")
 INPUT_ROOT = SSD_ROOT / "Google/2_pre-processing"
 OUTPUT_ROOT = SSD_ROOT / "Google/Parking/3_inference"
+# OUTPUT_ROOT = SSD_ROOT / "Google/PV/3_inference"	# PV
 
 IMAGE_PATTERN = "*.tif"
 CONFIDENCE_THRESHOLD = 0.5

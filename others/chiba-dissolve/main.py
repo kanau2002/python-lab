@@ -2,7 +2,7 @@ from pathlib import Path
 
 import geopandas as gpd
 
-INPUT_BOUNDARY = Path(__file__).parent / "input_boudary" / "N03-20250101_12.shp"
+INPUT_BOUNDARY = Path(__file__).parent / "input_boundary" / "N03-20250101_12.shp"
 OUTPUT_PATH = Path(__file__).parent / "output" / "chiba_dissolved.geojson"
 
 
