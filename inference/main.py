@@ -155,6 +155,24 @@ def run(model_file: Path, input_root: Path, output_root: Path, regions: list[str
 	print(f"Model : {model_file.name}")
 	print("=" * 60)
 
+	# 出力フォルダがあり中身もある地域は処理済みとして飛ばす
+	# （途中で中断した地域は、その出力フォルダを手動で削除してから再実行する）
+	skipped_regions = []
+	pending_regions = []
+	for region in regions:
+		output_dir = output_root / region
+		if output_dir.exists() and any(output_dir.iterdir()):
+			print(f"skip: already processed: {region}")
+			skipped_regions.append(region)
+		else:
+			pending_regions.append(region)
+
+	if not pending_regions:
+		print(f"\n全地域 処理済み（{len(skipped_regions)}地域をスキップ）")
+		return []
+
+	print(f"\n処理対象: {len(pending_regions)}地域 / 処理済みスキップ: {len(skipped_regions)}地域")
+
 	model = load_model(model_file, device)
 
 	output_root.mkdir(parents=True, exist_ok=True)
@@ -164,7 +182,7 @@ def run(model_file: Path, input_root: Path, output_root: Path, regions: list[str
 				   "INPUT_ROOT": str(input_root)}, f, indent=2, ensure_ascii=False)
 
 	failed_regions = []
-	for region in regions:
+	for region in pending_regions:
 		input_dir = input_root / region
 		output_dir = output_root / region
 		image_files = sorted(input_dir.glob(IMAGE_PATTERN))
@@ -186,8 +204,10 @@ def run(model_file: Path, input_root: Path, output_root: Path, regions: list[str
 		print(f"{region} 処理完了")
 
 	print("\n全地域 処理完了")
+	if skipped_regions:
+		print(f"処理済みのためスキップした地域（{len(skipped_regions)}）: {skipped_regions}")
 	if failed_regions:
-		print(f"⚠️ スキップした地域: {failed_regions}")
+		print(f"⚠️ TIF画像が無くスキップした地域: {failed_regions}")
 
 	del model
 	if device.type == "mps":
