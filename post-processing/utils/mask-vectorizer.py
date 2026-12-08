@@ -18,8 +18,8 @@ def _vectorize_tile(tile: dict[str, Any]) -> list:
 
 def run_vectorization_from_memory(
     tiles: list[dict[str, Any]],
-    metric_crs: str = "EPSG:6677",
-    workers: int = 4,
+    metric_crs: str,
+    workers: int,
 ) -> gpd.GeoDataFrame:
     if not tiles:
         return gpd.GeoDataFrame(geometry=[], crs=metric_crs)

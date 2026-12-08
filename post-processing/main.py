@@ -17,7 +17,7 @@ METRIC_CRS = "EPSG:6677"   # JGD2011 / Japan Plane Rectangular CS IX (Chiba)
 OUTPUT_CRS = "EPSG:4326"
 
 # overlay-cropper (morphology is applied to the full mosaic before cropping)
-GROUP_SIZE_FOR_CROP = 22
+GROUP_SIZE_FOR_CROP = 35
 MORPH_OPEN_ITER = 1
 MORPH_CLOSE_ITER = 2
 

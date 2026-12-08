@@ -41,7 +41,7 @@ PRED_DIR = BASE_DIR / "input_predicted-mask" / MODEL_NAME / TOWN_NAME
 OUTPUT_DIR = BASE_DIR / "output" / MODEL_NAME / TOWN_NAME
 
 PROJ_CRS = 6677      # 平面直角座標系（JGD2011 第9系）。面積はこの座標系で測る
-GROUP_SIZE = 22      # モザイク 1 枚の一辺のタイル数（tile-group-mosaicker と同じ）
+GROUP_SIZE = 35      # モザイク 1 枚の一辺のタイル数（tile-group-mosaicker と同じ）
 MARGIN_TILES = 1     # 隣のモザイクと重なっている各辺のタイル数
 
 COLOR_TP = "#00cc00"

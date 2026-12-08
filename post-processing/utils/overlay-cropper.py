@@ -80,12 +80,12 @@ def _crop_tif_in_memory(
 
 def run_overlay_cropping_in_memory(
 	input_dir: Path,
-	group_size_for_crop: int = 22,
-	morph_open_iter: int = 1,
-	morph_close_iter: int = 2,
-	metric_crs: str = "EPSG:6677",
-	workers: int = 4,
-	log_interval: int = 1000,
+	group_size_for_crop: int,
+	morph_open_iter: int,
+	morph_close_iter: int,
+	metric_crs: str,
+	workers: int,
+	log_interval: int,
 ) -> tuple[list[dict[str, Any]], dict[str, float]]:
 	if not input_dir.exists() or not input_dir.is_dir():
 		raise FileNotFoundError(f"Input directory not found: {input_dir}")

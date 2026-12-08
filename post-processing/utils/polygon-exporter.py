@@ -69,12 +69,12 @@ def _log_area(label: str, gdf: gpd.GeoDataFrame) -> None:
 def run_export(
     gdf: gpd.GeoDataFrame,
     output_path: Path,
-    min_area_sqm: float = 11.5,
-    simplify_tol_m: float = 0.25,
-    regularize: bool = True,
-    regularize_tol_m: float = 0.5,
-    output_crs: str = "EPSG:4326",
-    output_format: str = "GPKG",
+    min_area_sqm: float,
+    simplify_tol_m: float,
+    regularize: bool,
+    regularize_tol_m: float,
+    output_crs: str,
+    output_format: str,
 ) -> dict[str, float]:
     # gdf must be in a metric CRS (e.g. EPSG:6677).
     total_input = len(gdf)

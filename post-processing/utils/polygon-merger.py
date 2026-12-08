@@ -4,7 +4,7 @@ import geopandas as gpd
 from shapely import union_all
 
 
-def run_merge(gdf: gpd.GeoDataFrame, merge_buffer_m: float = 0.2) -> gpd.GeoDataFrame:
+def run_merge(gdf: gpd.GeoDataFrame, merge_buffer_m: float) -> gpd.GeoDataFrame:
     if gdf.empty:
         return gdf
 
