@@ -1,131 +1,68 @@
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from pathlib import Path
+import math
+import re
 from typing import Any
 
 import geopandas as gpd
-import numpy as np
-import rasterio
-from rasterio.transform import from_bounds
-from scipy.ndimage import binary_closing, binary_opening
+import shapely
+from rasterio.coords import BoundingBox
 from shapely.geometry import box
 
 
-def _calculate_safe_crop_size(height: int, width: int, group_size: int) -> int:
-	# For NxN mosaics, crop 1 tile per edge.
-	estimated_tile_size = int(round(min(height, width) / group_size))
-	safe_limit = min((height - 1) // 2, (width - 1) // 2)
-	return max(0, min(estimated_tile_size, safe_limit))
+def _tile_to_bounds(x: int, y: int, zoom: int) -> tuple[float, float, float, float]:
+	"""XYZ タイル番号の範囲（west, south, east, north）を経緯度で返す。tile-group-mosaicker と同じ式。"""
+	n = 2.0 ** zoom
+	west = x / n * 360.0 - 180.0
+	east = (x + 1) / n * 360.0 - 180.0
+	north = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / n))))
+	south = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + 1) / n))))
+	return west, south, east, north
 
 
-def _pixel_area_m2(src: rasterio.DatasetReader, metric_crs: str) -> float:
-	footprint = gpd.GeoSeries([box(*src.bounds)], crs=src.crs).to_crs(metric_crs)
-	return float(footprint.area.iloc[0]) / (src.height * src.width)
-
-
-def _crop_tif_in_memory(
-	input_path: Path,
+def _core_box(
+	name: str,
+	bounds: BoundingBox,
+	res: tuple[float, float],
 	group_size: int,
-	morph_open_iter: int,
-	morph_close_iter: int,
-	metric_crs: str,
-) -> dict[str, Any] | None:
-	with rasterio.open(input_path) as src:
-		data = src.read(1)
-		h, w = data.shape
-		crop_size = _calculate_safe_crop_size(h, w, group_size)
-		if crop_size <= 0 or h <= crop_size * 2 or w <= crop_size * 2:
-			return None
+	margin_tiles: int,
+):
+	"""モザイクから各辺 margin_tiles タイルの重なりを除いた範囲を、タイル境界に合わせた矩形で返す。
 
-		bounds = src.bounds
-		crs = src.crs
-		pixel_area = _pixel_area_m2(src, metric_crs)
+	隣り合うモザイクの矩形は同じタイル番号から計算するので、境界がぴったり一致し、隙間も重なりもできない。
+	"""
+	match = re.search(r"_x(\d+)_y(\d+)\.tif$", name)
+	if match is None:
+		raise ValueError(f"ファイル名からタイル番号を読み取れません: {name}")
+	base_x, base_y = int(match.group(1)), int(match.group(2))
 
-	raw = data > 0
+	tile_width_deg = (bounds.right - bounds.left) / group_size
+	zoom = round(math.log2(360.0 / tile_width_deg))
 
-	# Morphology on the full mosaic, before cropping:
-	# edge artifacts stay in the overlap and are cropped away.
-	mask = raw
-	if morph_open_iter > 0:
-		mask = binary_opening(mask, iterations=morph_open_iter)
-	if morph_close_iter > 0:
-		mask = binary_closing(mask, iterations=morph_close_iter)
+	# ファイル名のタイル番号と GeoTIFF の範囲が一致しているか確認する（半ピクセルまで許容）
+	last = group_size - 1
+	west, _, _, north = _tile_to_bounds(base_x, base_y, zoom)
+	_, south, east, _ = _tile_to_bounds(base_x + last, base_y + last, zoom)
+	tol_x, tol_y = res[0] / 2, res[1] / 2
+	if (abs(west - bounds.left) > tol_x or abs(east - bounds.right) > tol_x
+			or abs(north - bounds.top) > tol_y or abs(south - bounds.bottom) > tol_y):
+		raise ValueError(f"ファイル名のタイル番号と GeoTIFF の範囲が一致しません: {name}")
 
-	core = (slice(crop_size, h - crop_size), slice(crop_size, w - crop_size))
-	cropped = mask[core].astype(np.uint8)
-	new_h, new_w = cropped.shape
-
-	pw = (bounds.right - bounds.left) / w
-	ph = (bounds.top - bounds.bottom) / h
-	transform = from_bounds(
-		bounds.left + crop_size * pw,
-		bounds.bottom + crop_size * ph,
-		bounds.right - crop_size * pw,
-		bounds.top - crop_size * ph,
-		new_w,
-		new_h,
-	)
-
-	return {
-		"mask": cropped,
-		"transform": transform,
-		"crs": crs,
-		"name": input_path.name,
-		"crop_size": crop_size,
-		"raw_area_m2": float(raw[core].sum()) * pixel_area,
-		"morph_area_m2": float(cropped.sum()) * pixel_area,
-	}
+	first, last = margin_tiles, group_size - 1 - margin_tiles
+	west, _, _, north = _tile_to_bounds(base_x + first, base_y + first, zoom)
+	_, south, east, _ = _tile_to_bounds(base_x + last, base_y + last, zoom)
+	return box(west, south, east, north)
 
 
-def run_overlay_cropping_in_memory(
-	input_dir: Path,
-	group_size_for_crop: int,
-	morph_open_iter: int,
-	morph_close_iter: int,
-	metric_crs: str,
-	workers: int,
-	log_interval: int,
-) -> tuple[list[dict[str, Any]], dict[str, float]]:
-	if not input_dir.exists() or not input_dir.is_dir():
-		raise FileNotFoundError(f"Input directory not found: {input_dir}")
+def run_crop(mosaics: list[dict[str, Any]], group_size: int, margin_tiles: int) -> gpd.GeoSeries:
+	"""各モザイクのポリゴンを、隣との重なりを除いた範囲（core）で切り取り、EPSG:4326 の GeoSeries で返す。"""
+	geometries = []
+	for mosaic in mosaics:
+		core = _core_box(mosaic["name"], mosaic["bounds"], mosaic["res"], group_size, margin_tiles)
+		if not mosaic["polygons"]:
+			continue
+		clipped = shapely.intersection(mosaic["polygons"], core)
+		geometries.extend(g for g in clipped if not g.is_empty)
 
-	tif_files = sorted(p for p in input_dir.glob("*.tif") if not p.name.startswith("._"))
-	if not tif_files:
-		raise FileNotFoundError(f"No tif files found in: {input_dir}")
-
-	total = len(tif_files)
-	tiles: list[dict[str, Any]] = []
-	too_small = 0
-	completed = 0
-
-	with ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
-		futures = [
-			executor.submit(
-				_crop_tif_in_memory, p, group_size_for_crop,
-				morph_open_iter, morph_close_iter, metric_crs,
-			)
-			for p in tif_files
-		]
-		for future in as_completed(futures):
-			result = future.result()
-			if result is None:
-				too_small += 1
-			else:
-				tiles.append(result)
-			completed += 1
-			if completed % log_interval == 0 or completed == total:
-				print(f"Overlay crop progress: {completed}/{total} (loaded={len(tiles)}, too_small={too_small})")
-
-	tiles.sort(key=lambda t: t["name"])
-	crop_sizes = [t["crop_size"] for t in tiles]
-	stats = {
-		"total": total,
-		"processed": len(tiles),
-		"too_small": too_small,
-		"min_crop": min(crop_sizes, default=0),
-		"max_crop": max(crop_sizes, default=0),
-		"raw_area_m2": sum(t["raw_area_m2"] for t in tiles),
-		"morph_area_m2": sum(t["morph_area_m2"] for t in tiles),
-	}
-	return tiles, stats
+	print(f"Crop done: {len(mosaics)} mosaics, {len(geometries)} polygons")
+	return gpd.GeoSeries(geometries, crs="EPSG:4326")

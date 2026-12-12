@@ -1,18 +1,21 @@
-# 駐車場検出モデルの予測マスク（GeoTIFF）を GT ポリゴンと比較し、面積ベースの精度指標を算出するスクリプト。
+# 駐車場検出の予測を GT ポリゴンと比較し、面積ベースの精度指標を算出するスクリプト。
+# 次の 2 つの予測を 1 回の実行で評価する。
+#   - inference      : モデルの予測マスク（GeoTIFF、推論時の閾値で二値化済み）
+#   - post-processing: 後処理（33×33 crop + ポリゴン化）後のポリゴン（GeoPackage）
 #
 # 処理の流れ:
-#   1. 予測マスクを読み込む。マスクは 35×35 タイルのモザイクで、33 タイル刻みのため隣と重なっている。
+#   1. inference の予測マスクを読み込む。マスクは 35×35 タイルのモザイクで、33 タイル刻みのため隣と重なっている。
 #      各辺 1 タイル（重なり部分）を除いた範囲だけをポリゴン化して結合し、重なりの二重計上を防ぐ。
-#   2. 評価範囲（町域 ∩ 予測マスクの範囲）で GT と予測をクリップし、平面直角座標系で面積を測る。
+#      post-processing のポリゴンは重なりを除いた後のものなので、そのまま結合する。
+#   2. 評価範囲（町域 ∩ inference の予測マスクの範囲）で GT と予測をクリップし、平面直角座標系で面積を測る。
+#      評価範囲は 2 つの予測で共通にし、同じ条件で比較できるようにする。
 #   3. TP / FP / FN / TN の面積から IoU・Precision・Recall・F1・Accuracy などを求める。
-#
-# 予測マスクはモデルの出力（推論時の閾値で二値化済み）をそのまま評価する。
-# post-processing のモルフォロジー処理・小面積除去・形状の正則化は行わない。
 
 from __future__ import annotations
 
 import math
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 import geopandas as gpd
@@ -20,6 +23,7 @@ import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import pyogrio
 import rasterio
 import rasterio.features
 from shapely.geometry import box, shape
@@ -32,13 +36,13 @@ plt.rcParams["font.family"] = "Hiragino Sans"
 # =============================
 BASE_DIR = Path(__file__).resolve().parent
 
-MODEL_NAME = "r50_imnet_aug-rotation-flip_sche_lr1e-4_s0_20261122_090440_best"
 TOWN_NAME = "酒々井町"
 
 BOUNDARY_PATH = BASE_DIR / "input_boundary" / "N03-20250101_12.shp"
 GT_PATH = BASE_DIR / "input_ground-truth-polygon" / f"{TOWN_NAME}.shp"
-PRED_DIR = BASE_DIR / "input_predicted-mask" / MODEL_NAME / TOWN_NAME
-OUTPUT_DIR = BASE_DIR / "output" / MODEL_NAME / TOWN_NAME
+INFERENCE_DIR = BASE_DIR / "input" / "inference" / TOWN_NAME
+POSTPROCESS_PATH = BASE_DIR / "input" / "post-processing" / f"{TOWN_NAME}.gpkg"
+OUTPUT_DIR = BASE_DIR / "output"   # 結果は OUTPUT_DIR / <inference | post-processing> / TOWN_NAME に保存する
 
 PROJ_CRS = 6677      # 平面直角座標系（JGD2011 第9系）。面積はこの座標系で測る
 GROUP_SIZE = 35      # モザイク 1 枚の一辺のタイル数（tile-group-mosaicker と同じ）
@@ -48,9 +52,19 @@ COLOR_TP = "#00cc00"
 COLOR_FP = "#cc0000"
 COLOR_FN = "#0055cc"
 
+# TP / FP / FN の（クラス名, 凡例ラベル, 色）。精度マップの凡例と QGIS のスタイルで共通
+CLASS_STYLES = [
+    ("TP", "TP（正検出）", COLOR_TP),
+    ("FP", "FP（過検出）", COLOR_FP),
+    ("FN", "FN（未検出）", COLOR_FN),
+]
+
+# コンソールの比較表に並べる指標
+SUMMARY_KEYS = ["IoU", "Precision", "Recall", "F1", "Accuracy", "Area_ratio_Pred/GT"]
+
 
 # =============================
-# 予測マスクの読み込み
+# 予測の読み込み
 # =============================
 def tile_to_bounds(x: int, y: int, zoom: int) -> tuple[float, float, float, float]:
     """XYZ タイル番号の範囲（west, south, east, north）を経緯度で返す。tile-group-mosaicker と同じ式。"""
@@ -90,7 +104,7 @@ def core_box(path: Path, src: rasterio.DatasetReader):
     return box(west, south, east, north)
 
 
-def load_predicted_mask(pred_dir: Path):
+def load_inference_mask(pred_dir: Path):
     """予測マスクをポリゴン化して結合し、（予測ポリゴン, 予測マスクの範囲, 枚数）を EPSG:4326 で返す。"""
     tif_paths = sorted(p for p in pred_dir.glob("*.tif") if not p.name.startswith("._"))
     if not tif_paths:
@@ -115,6 +129,16 @@ def load_predicted_mask(pred_dir: Path):
             pred_parts.append(unary_union(polygons).intersection(core))
 
     return unary_union(pred_parts), unary_union(cores), len(tif_paths)
+
+
+def load_postprocessed(path: Path):
+    """post-processing の出力ポリゴンを結合し、（予測ポリゴン, ポリゴン数）を EPSG:4326 で返す。"""
+    if not path.exists():
+        raise FileNotFoundError(f"post-processing の出力が見つかりません: {path}")
+    gdf = gpd.read_file(path)
+    if gdf.crs is None:
+        raise ValueError(f"座標系が設定されていません: {path}")
+    return unary_union(gdf.to_crs(epsg=4326).geometry.make_valid()), len(gdf)
 
 
 # =============================
@@ -159,21 +183,17 @@ def compute_area_metrics(gt_geom, pred_geom, region_area: float) -> tuple[dict, 
 # =============================
 # 可視化
 # =============================
-def plot_map(geoms: dict, region_geom, metrics: dict, save_path: Path) -> None:
+def plot_map(geoms: dict, region_geom, metrics: dict, source: str, save_path: Path) -> None:
     fig, ax = plt.subplots(figsize=(10, 10))
     gpd.GeoSeries([region_geom], crs=PROJ_CRS).boundary.plot(ax=ax, color="gray", linewidth=1.0, zorder=4)
-    for key, color in [("TP", COLOR_TP), ("FP", COLOR_FP), ("FN", COLOR_FN)]:
+    for key, _, color in CLASS_STYLES:
         if not geoms[key].is_empty:
             gpd.GeoSeries([geoms[key]], crs=PROJ_CRS).plot(ax=ax, color=color, zorder=3)
 
-    legend_handles = [
-        mpatches.Patch(color=COLOR_TP, label="TP（正検出）"),
-        mpatches.Patch(color=COLOR_FP, label="FP（過検出）"),
-        mpatches.Patch(color=COLOR_FN, label="FN（未検出）"),
-    ]
+    legend_handles = [mpatches.Patch(color=color, label=label) for _, label, color in CLASS_STYLES]
     ax.legend(handles=legend_handles, loc="lower right", fontsize=10)
     ax.set_title(
-        f"{TOWN_NAME} — 駐車場検出 精度マップ（面積ベース）\n{MODEL_NAME}\n"
+        f"{TOWN_NAME} — 駐車場検出 精度マップ（面積ベース）\n{source}\n"
         f"IoU={metrics['IoU']:.3f}  Precision={metrics['Precision']:.3f}  "
         f"Recall={metrics['Recall']:.3f}  F1={metrics['F1']:.3f}",
         fontsize=11,
@@ -217,11 +237,113 @@ def plot_area_breakdown(metrics: dict, save_path: Path) -> None:
 
 
 # =============================
+# TP / FP / FN の GeoPackage（QGIS で開くと色分けされる）
+# =============================
+def to_qgis_color(color: str) -> str:
+    """"#00cc00" 形式の色を QGIS の表記（"0,204,0,255"）にする。"""
+    return ",".join(str(int(color[i:i + 2], 16)) for i in (1, 3, 5)) + ",255"
+
+
+def build_qgis_style() -> str:
+    """class 列で TP / FP / FN を塗り分ける QGIS のスタイル（QML）を返す。"""
+    categories = "".join(
+        f'<category value="{key}" symbol="{i}" label="{label}" render="true"/>'
+        for i, (key, label, _) in enumerate(CLASS_STYLES)
+    )
+    symbols = "".join(
+        f'<symbol type="fill" name="{i}" alpha="1" clip_to_extent="1" force_rhr="0">'
+        '<layer class="SimpleFill" enabled="1" locked="0" pass="0"><Option type="Map">'
+        f'<Option name="color" type="QString" value="{to_qgis_color(color)}"/>'
+        '<Option name="outline_style" type="QString" value="no"/>'
+        '<Option name="style" type="QString" value="solid"/>'
+        '</Option></layer></symbol>'
+        for i, (_, _, color) in enumerate(CLASS_STYLES)
+    )
+    return (
+        "<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>"
+        '<qgis styleCategories="Symbology">'
+        '<renderer-v2 type="categorizedSymbol" attr="class" symbollevels="0" enableorderby="0" forceraster="0">'
+        f"<categories>{categories}</categories><symbols>{symbols}</symbols>"
+        "</renderer-v2></qgis>"
+    )
+
+
+def save_tp_fp_fn(geoms: dict, save_path: Path) -> None:
+    """TP / FP / FN を GeoPackage に保存し、QGIS の既定スタイルも同じファイルに書き込む。
+
+    QGIS はレイヤを開くとき、ファイル内の layer_styles テーブルにある既定スタイルを自動で適用する。
+    """
+    save_path.unlink(missing_ok=True)   # 上書き保存でスタイルが重複しないよう作り直す
+
+    tp_fp_fn = gpd.GeoDataFrame(
+        {"class": list(geoms.keys()), "area_m2": [g.area for g in geoms.values()]},
+        geometry=list(geoms.values()),
+        crs=f"EPSG:{PROJ_CRS}",
+    )
+    tp_fp_fn = tp_fp_fn[~tp_fp_fn.geometry.is_empty]
+    tp_fp_fn.to_file(save_path, driver="GPKG", layer=save_path.stem)
+
+    # QGIS が自分でスタイルを保存するときと同じ列構成にする
+    style = pd.DataFrame([{
+        "f_table_catalog": "",
+        "f_table_schema": "",
+        "f_table_name": save_path.stem,
+        "f_geometry_column": pyogrio.read_info(save_path, layer=save_path.stem)["geometry_name"],
+        "styleName": save_path.stem,
+        "styleQML": build_qgis_style(),
+        "styleSLD": "",
+        "useAsDefault": True,
+        "description": "",
+        "owner": "",
+        "ui": "",
+        "update_time": datetime.now(timezone.utc).replace(tzinfo=None),
+    }])
+    pyogrio.write_dataframe(style, save_path, layer="layer_styles", driver="GPKG")
+
+
+# =============================
+# 1 つの予測の評価
+# =============================
+def evaluate(source: str, pred_geom, region_geom, gt_p, region_p, coverage_ratio: float, out_dir: Path) -> dict:
+    """予測（EPSG:4326）を評価範囲でクリップして GT と比較し、指標・TP/FP/FN・図を out_dir に保存する。
+
+    region_geom は EPSG:4326 の評価範囲、gt_p と region_p は投影済みの GT と評価範囲。
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"\n[{source}] 面積ベースの指標を計算中...")
+
+    # クリップは EPSG:4326 のまま行い、境界の直線をそろえてから投影する
+    pred_clip = pred_geom.intersection(region_geom)
+    pred_p = gpd.GeoSeries([pred_clip], crs=4326).to_crs(epsg=PROJ_CRS).iloc[0]
+
+    metrics, geoms = compute_area_metrics(gt_p, pred_p, region_p.area)
+    metrics["Coverage_ratio"] = coverage_ratio
+
+    metrics_df = pd.DataFrame({"metric": list(metrics.keys()), "value": list(metrics.values())})
+    metrics_df.to_csv(out_dir / "metrics_area.csv", index=False, encoding="utf-8-sig")
+
+    print(f"  GT 総面積  : {metrics['GT_total_m2']:,.1f} m2")
+    print(f"  Pred 総面積: {metrics['Pred_total_m2']:,.1f} m2  (Pred/GT = {metrics['Area_ratio_Pred/GT']:.4f})")
+    print(f"  TP / FP / FN: {metrics['TP_m2']:,.1f} / {metrics['FP_m2']:,.1f} / {metrics['FN_m2']:,.1f} m2")
+    print(f"  IoU      : {metrics['IoU']:.4f}")
+    print(f"  Precision: {metrics['Precision']:.4f}")
+    print(f"  Recall   : {metrics['Recall']:.4f}")
+    print(f"  F1       : {metrics['F1']:.4f}")
+    print(f"  Accuracy : {metrics['Accuracy']:.4f}")
+
+    save_tp_fp_fn(geoms, out_dir / "tp_fp_fn.gpkg")
+    plot_map(geoms, region_p, metrics, source, out_dir / "map_comparison.png")
+    plot_area_breakdown(metrics, out_dir / "area_breakdown.png")
+    print(f"  保存先: {out_dir}")
+
+    return metrics
+
+
+# =============================
 # Main
 # =============================
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    print(f"モデル: {MODEL_NAME}")
     print(f"対象地域: {TOWN_NAME}")
 
     # ── 1. データ読み込み ────────────────────────────────────────────────
@@ -235,53 +357,39 @@ def main() -> None:
     gt = gpd.read_file(GT_PATH).to_crs(epsg=4326)
     gt_geom = unary_union(gt.geometry.make_valid())
 
-    pred_geom, coverage_geom, n_tiles = load_predicted_mask(PRED_DIR)
-    print(f"  GT: {len(gt)} ポリゴン, 予測マスク: {n_tiles} 枚")
+    inference_geom, coverage_geom, n_tiles = load_inference_mask(INFERENCE_DIR)
+    postprocess_geom, n_postprocess = load_postprocessed(POSTPROCESS_PATH)
+    print(f"  GT: {len(gt)} ポリゴン, inference: {n_tiles} 枚, post-processing: {n_postprocess} ポリゴン")
 
-    # ── 2. 評価範囲でクリップして投影 ────────────────────────────────────
-    # 評価範囲 = 町域 ∩ 予測マスクの範囲。クリップは EPSG:4326 のまま行い、境界の直線をそろえてから投影する
+    # ── 2. 評価範囲でクリップして投影（2 つの予測で共通） ────────────────
+    # 評価範囲 = 町域 ∩ inference の予測マスクの範囲。クリップは EPSG:4326 のまま行い、境界の直線をそろえてから投影する
     region_geom = town_geom.intersection(coverage_geom)
     gt_clip = gt_geom.intersection(region_geom)
-    pred_clip = pred_geom.intersection(region_geom)
 
-    projected = gpd.GeoSeries([town_geom, region_geom, gt_clip, pred_clip], crs=4326).to_crs(epsg=PROJ_CRS)
-    town_p, region_p, gt_p, pred_p = projected.tolist()
+    projected = gpd.GeoSeries([town_geom, region_geom, gt_clip], crs=4326).to_crs(epsg=PROJ_CRS)
+    town_p, region_p, gt_p = projected.tolist()
 
     coverage_ratio = region_p.area / town_p.area
     print(f"  町域のうち予測マスクでカバーされている割合: {coverage_ratio * 100:.3f}%")
     if coverage_ratio < 0.999:
         print("  ⚠️ 予測マスクが町域全体をカバーしていません。カバー外は評価から除外されます。")
 
-    # ── 3. 面積ベース指標 ────────────────────────────────────────────────
-    print("\n面積ベースの指標を計算中...")
-    metrics, geoms = compute_area_metrics(gt_p, pred_p, region_p.area)
-    metrics["Coverage_ratio"] = coverage_ratio
+    # ── 3. 予測ごとに評価 ────────────────────────────────────────────────
+    sources = {"inference": inference_geom, "post-processing": postprocess_geom}
+    results = {}
+    for source, pred_geom in sources.items():
+        out_dir = OUTPUT_DIR / source / TOWN_NAME
+        results[source] = evaluate(source, pred_geom, region_geom, gt_p, region_p, coverage_ratio, out_dir)
 
-    metrics_df = pd.DataFrame({"metric": list(metrics.keys()), "value": list(metrics.values())})
-    metrics_df.to_csv(OUTPUT_DIR / "metrics_area.csv", index=False, encoding="utf-8-sig")
+    # ── 4. 比較表 ────────────────────────────────────────────────────────
+    comparison_df = pd.DataFrame(results).rename_axis("metric").reset_index()
+    comparison_path = OUTPUT_DIR / f"{TOWN_NAME}_metrics_comparison.csv"
+    comparison_df.to_csv(comparison_path, index=False, encoding="utf-8-sig")
 
-    print(f"  GT 総面積  : {metrics['GT_total_m2']:,.1f} m2")
-    print(f"  Pred 総面積: {metrics['Pred_total_m2']:,.1f} m2  (Pred/GT = {metrics['Area_ratio_Pred/GT']:.4f})")
-    print(f"  TP / FP / FN: {metrics['TP_m2']:,.1f} / {metrics['FP_m2']:,.1f} / {metrics['FN_m2']:,.1f} m2")
-    print(f"  IoU      : {metrics['IoU']:.4f}")
-    print(f"  Precision: {metrics['Precision']:.4f}")
-    print(f"  Recall   : {metrics['Recall']:.4f}")
-    print(f"  F1       : {metrics['F1']:.4f}")
-    print(f"  Accuracy : {metrics['Accuracy']:.4f}")
-
-    # TP / FP / FN を QGIS 等で確認できるよう保存する
-    tp_fp_fn = gpd.GeoDataFrame(
-        {"class": list(geoms.keys()), "area_m2": [g.area for g in geoms.values()]},
-        geometry=list(geoms.values()),
-        crs=f"EPSG:{PROJ_CRS}",
-    )
-    tp_fp_fn = tp_fp_fn[~tp_fp_fn.geometry.is_empty]
-    tp_fp_fn.to_file(OUTPUT_DIR / "tp_fp_fn.gpkg", driver="GPKG")
-
-    # ── 4. 可視化 ────────────────────────────────────────────────────────
-    print("\n図を作成中...")
-    plot_map(geoms, region_p, metrics, OUTPUT_DIR / "map_comparison.png")
-    plot_area_breakdown(metrics, OUTPUT_DIR / "area_breakdown.png")
+    print("\n比較:")
+    print(f"  {'':<20}" + "".join(f"{source:>17}" for source in results))
+    for key in SUMMARY_KEYS:
+        print(f"  {key:<20}" + "".join(f"{results[source][key]:>17.4f}" for source in results))
 
     print(f"\n✓ 完了。結果の保存先: {OUTPUT_DIR}")
 
