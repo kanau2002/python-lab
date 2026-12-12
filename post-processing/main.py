@@ -6,7 +6,7 @@ from pathlib import Path
 from types import ModuleType
 
 # 処理する地域（"all" or "浦安市".etc）
-CITY = "酒々井町"
+CITY = "all"
 
 SSD_ROOT = Path("/Volumes/T7 Touch")
 INPUT_ROOT = SSD_ROOT / "Google/Parking/3_inference"
@@ -18,6 +18,11 @@ METRIC_CRS = "EPSG:6677"   # JGD2011 / Japan Plane Rectangular CS IX (Chiba)
 # モザイクは 35×35 タイルを 33 タイル刻みで並べているので、各辺 1 タイルを除いて 33×33 にする
 GROUP_SIZE = 35
 MARGIN_TILES = 1
+
+# 輪郭の平滑化（ピクセル単位）。階段状の輪郭を辺の中点で SMOOTH_ITERATIONS 回ならし、
+# SIMPLIFY_TOLERANCE_PX px 以内のずれに収まる頂点を間引く
+SMOOTH_ITERATIONS = 6
+SIMPLIFY_TOLERANCE_PX = 1.0
 
 WORKERS = 4
 LOG_INTERVAL = 1000
@@ -53,7 +58,13 @@ def run_city(city: str) -> None:
 	print(f"[{city}] start")
 
 	# Step 1: polygonize each mosaic
-	mosaics = mask_polygonizer.run_polygonize(input_dir, workers=WORKERS, log_interval=LOG_INTERVAL)
+	mosaics = mask_polygonizer.run_polygonize(
+		input_dir,
+		workers=WORKERS,
+		log_interval=LOG_INTERVAL,
+		smooth_iterations=SMOOTH_ITERATIONS,
+		simplify_tolerance_px=SIMPLIFY_TOLERANCE_PX,
+	)
 
 	# Step 2: crop the overlap (35×35 → 33×33 tiles)
 	polygons = overlay_cropper.run_crop(mosaics, group_size=GROUP_SIZE, margin_tiles=MARGIN_TILES)
