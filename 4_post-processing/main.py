@@ -30,48 +30,48 @@ LOG_INTERVAL = 1000
 
 
 def run_city(city: str) -> None:
-	input_dir = INPUT_ROOT / city
-	if not input_dir.exists():
-		print(f"skip: input not found: {input_dir}")
-		return
+    input_dir = INPUT_ROOT / city
+    if not input_dir.exists():
+        print(f"skip: input not found: {input_dir}")
+        return
 
-	output_gpkg = OUTPUT_ROOT / f"{city}.gpkg"
-	if output_gpkg.exists():
-		print(f"skip: already processed: {output_gpkg}")
-		return
+    output_gpkg = OUTPUT_ROOT / f"{city}.gpkg"
+    if output_gpkg.exists():
+        print(f"skip: already processed: {output_gpkg}")
+        return
 
-	print(f"[{city}] start")
+    print(f"[{city}] start")
 
-	# Step 1: polygonize each mosaic
-	mosaics = run_polygonize(
-		input_dir,
-		workers=WORKERS,
-		log_interval=LOG_INTERVAL,
-		smooth_iterations=SMOOTH_ITERATIONS,
-		simplify_tolerance_px=SIMPLIFY_TOLERANCE_PX,
-		min_area_px=MIN_AREA_PX,
-	)
+    # Step 1: polygonize each mosaic
+    mosaics = run_polygonize(
+        input_dir,
+        workers=WORKERS,
+        log_interval=LOG_INTERVAL,
+        smooth_iterations=SMOOTH_ITERATIONS,
+        simplify_tolerance_px=SIMPLIFY_TOLERANCE_PX,
+        min_area_px=MIN_AREA_PX,
+    )
 
-	# Step 2: crop the overlap (35×35 → 33×33 tiles)
-	polygons = run_crop(mosaics, group_size=GROUP_SIZE, margin_tiles=MARGIN_TILES)
+    # Step 2: crop the overlap (35×35 → 33×33 tiles)
+    polygons = run_crop(mosaics, group_size=GROUP_SIZE, margin_tiles=MARGIN_TILES)
 
-	# Step 3: merge polygons across mosaic seams and export
-	result = run_export(polygons, output_gpkg)
-	print(f"[{city}] {result['polygons']} polygons")
-	print(f"[{city}] finish → {output_gpkg}")
+    # Step 3: merge polygons across mosaic seams and export
+    result = run_export(polygons, output_gpkg)
+    print(f"[{city}] {result['polygons']} polygons")
+    print(f"[{city}] finish → {output_gpkg}")
 
 
 def run_all_cities() -> None:
-	if not INPUT_ROOT.exists():
-		raise FileNotFoundError(f"Input root not found: {INPUT_ROOT}")
+    if not INPUT_ROOT.exists():
+        raise FileNotFoundError(f"Input root not found: {INPUT_ROOT}")
 
-	for city_dir in sorted(INPUT_ROOT.iterdir()):
-		if city_dir.is_dir():
-			run_city(city_dir.name)
+    for city_dir in sorted(INPUT_ROOT.iterdir()):
+        if city_dir.is_dir():
+            run_city(city_dir.name)
 
 
 if __name__ == "__main__":
-	if CITY == "all":
-		run_all_cities()
-	else:
-		run_city(CITY)
+    if CITY == "all":
+        run_all_cities()
+    else:
+        run_city(CITY)

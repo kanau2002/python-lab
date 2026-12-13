@@ -29,51 +29,51 @@ LOG_INTERVAL = 10
 
 
 def run_city(city: str) -> None:
-	input_dir = INPUT_ROOT / city
-	if not input_dir.exists():
-		print(f"skip: input not found: {input_dir}")
-		return
+    input_dir = INPUT_ROOT / city
+    if not input_dir.exists():
+        print(f"skip: input not found: {input_dir}")
+        return
 
-	mosaic_group_dir = OUTPUT_ROOT / city
+    mosaic_group_dir = OUTPUT_ROOT / city
 
-	if mosaic_group_dir.exists() and any(mosaic_group_dir.iterdir()):
-		print(f"skip: already processed: {city}")
-		return
+    if mosaic_group_dir.exists() and any(mosaic_group_dir.iterdir()):
+        print(f"skip: already processed: {city}")
+        return
 
-	mosaic_group_dir.mkdir(parents=True, exist_ok=True)
-	print(f"start city: {city}")
+    mosaic_group_dir.mkdir(parents=True, exist_ok=True)
+    print(f"start city: {city}")
 
-	created = 0
-	t0 = time.perf_counter()
+    created = 0
+    t0 = time.perf_counter()
 
-	mosaic_groups = iter_mosaic_groups(
-		input_dir,
-		group_size=GROUP_SIZE,
-		step_size=STEP_SIZE,
-		workers=TILE_READ_WORKERS,
-		log_interval=LOG_INTERVAL,
-	)
-	for mosaic_array, bounds, group_id, base_x, base_y in mosaic_groups:
-		output_path = mosaic_group_dir / f"mosaic_group_{group_id:03d}_x{base_x}_y{base_y}.tif"
-		downsample_group_array(mosaic_array, bounds, output_path, target_resolution_m=TARGET_RESOLUTION_M)
-		created += 1
-		print(f"  saved group_{group_id:03d} (total saved: {created}, elapsed: {time.perf_counter() - t0:.1f}s)")
-		del mosaic_array
+    mosaic_groups = iter_mosaic_groups(
+        input_dir,
+        group_size=GROUP_SIZE,
+        step_size=STEP_SIZE,
+        workers=TILE_READ_WORKERS,
+        log_interval=LOG_INTERVAL,
+    )
+    for mosaic_array, bounds, group_id, base_x, base_y in mosaic_groups:
+        output_path = mosaic_group_dir / f"mosaic_group_{group_id:03d}_x{base_x}_y{base_y}.tif"
+        downsample_group_array(mosaic_array, bounds, output_path, target_resolution_m=TARGET_RESOLUTION_M)
+        created += 1
+        print(f"  saved group_{group_id:03d} (total saved: {created}, elapsed: {time.perf_counter() - t0:.1f}s)")
+        del mosaic_array
 
-	print(f"finish city: {city}, created={created}, total: {time.perf_counter() - t0:.1f}s")
+    print(f"finish city: {city}, created={created}, total: {time.perf_counter() - t0:.1f}s")
 
 
 def run_all_cities() -> None:
-	if not INPUT_ROOT.exists():
-		raise FileNotFoundError(f"Input root not found: {INPUT_ROOT}")
+    if not INPUT_ROOT.exists():
+        raise FileNotFoundError(f"Input root not found: {INPUT_ROOT}")
 
-	for city_dir in sorted(INPUT_ROOT.iterdir()):
-		if city_dir.is_dir() and "_downloading" not in city_dir.name:
-			run_city(city_dir.name)
+    for city_dir in sorted(INPUT_ROOT.iterdir()):
+        if city_dir.is_dir() and "_downloading" not in city_dir.name:
+            run_city(city_dir.name)
 
 
 if __name__ == "__main__":
-	if CITY == "all":
-		run_all_cities()
-	else:
-		run_city(CITY)
+    if CITY == "all":
+        run_all_cities()
+    else:
+        run_city(CITY)
