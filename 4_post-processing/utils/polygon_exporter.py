@@ -9,7 +9,7 @@ import shapely
 def run_export(polygons: gpd.GeoSeries, output_path: Path) -> dict[str, int]:
     """モザイクの継ぎ目で分かれたポリゴンを結合し、GPKG に書き出す。
 
-    面積は付けない。市町村の gpkg は境界の外にはみ出して隣と重複しているので、
+    面積は付けない。地域の gpkg は境界の外にはみ出して隣と重複しているので、
     面積は境界で切り取ったあとの結合ツール（others/gpkgs_to_gpkg）で計算する。
     """
     # 各モザイクの core は境界がぴったり一致するので、単純な union で継ぎ目が消える

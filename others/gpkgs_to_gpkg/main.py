@@ -1,10 +1,10 @@
-# 市町村ごとの gpkg（post-processing の出力）を 1 つの gpkg にまとめる。
-# 各市町村のタイルは境界と intersects するものを取っているので、隣の市町村と同じ駐車場が重複している。
-# そこで各市町村のポリゴンを自分の行政界で切り取ってから結合し、area_m2 を測地線面積で付け直す。
+# 地域ごとの gpkg（post-processing の出力）を 1 つの gpkg にまとめる。
+# 各地域のタイルは境界と intersects するものを取っているので、隣の地域と同じ駐車場が重複している。
+# そこで各地域のポリゴンを自分の行政界で切り取ってから結合し、area_m2 を測地線面積で付け直す。
 # 出力には次のレイヤーを入れる:
 #   ALL_LAYER            : 全ポリゴン
-#   MUNICIPALITIES_LAYER : 市町村ごとに 1 行（行政界、行政面積、駐車場の面積・比率）
-#   市町村名              : 市町村別のポリゴン
+#   MUNICIPALITIES_LAYER : 地域ごとに 1 行（行政界、行政面積、駐車場の面積・比率）
+#   地域名               : 地域別のポリゴン
 
 from pathlib import Path
 
@@ -19,7 +19,7 @@ INPUT_DIR = base / "input"
 BOUNDARY_DIR = base / "input_boundary"   # 境界データ（*.geojson をサブフォルダも含めて全部読む）
 OUTPUT_PATH = base / "output" / "merged.gpkg"
 
-# 境界データの列名と、市町村として扱わない名前（国土数値情報 N03 の場合。GADM なら NAME_1 / NAME_2 など）
+# 境界データの列名と、地域として扱わない名前（国土数値情報 N03 の場合。GADM なら NAME_1 / NAME_2 など）
 PREFECTURE_COL = "N03_001"
 MUNICIPALITY_COL = "N03_004"
 EXCLUDE_NAMES = ["所属未定地"]
@@ -37,7 +37,7 @@ def load_boundaries(
     municipality_col: str,
     exclude_names: list[str],
 ) -> gpd.GeoDataFrame:
-    """境界を読み、(都道府県, 市町村) ごとに dissolve する（政令市の区はまとめる）。"""
+    """境界を読み、(都道府県, 地域) ごとに dissolve する（政令市の区はまとめる）。"""
     paths = sorted(boundary_dir.glob("**/*.geojson"))
     if not paths:
         raise FileNotFoundError(f"No .geojson boundary files found in {boundary_dir}")
@@ -87,10 +87,10 @@ def geodesic_area_m2(geometries: gpd.GeoSeries, ellipsoid: str) -> np.ndarray:
 
 
 def summarize_municipalities(boundaries: gpd.GeoDataFrame, parking: gpd.GeoDataFrame, ellipsoid: str) -> gpd.GeoDataFrame:
-    """市町村ごとに、行政面積と駐車場の面積・比率をまとめる。
+    """地域ごとに、行政面積と駐車場の面積・比率をまとめる。
 
     area_m2 は境界ポリゴンから計算した値で、国土地理院の面積調の公表値とは一致しない場合がある。
-    駐車場のデータがない市町村（gpkg がない・0 件）は、parking の列を NULL にして 0 と区別する。
+    駐車場のデータがない地域（gpkg がない・0 件）は、parking の列を NULL にして 0 と区別する。
     ポリゴン数は駐車場の数ではない（1 つの駐車場が分かれたり、隣どうしがつながったりする）ので集計しない。
     """
     summary = (
@@ -148,7 +148,7 @@ def main() -> None:
     merged["area_m2"] = geodesic_area_m2(merged.geometry, ellipsoid=ELLIPSOID)
     merged = merged[["prefecture", "municipality", "area_m2", "geometry"]]
 
-    # 入力にある都道府県の市町村すべて（gpkg がない市町村も含める）
+    # 入力にある都道府県の地域すべて（gpkg がない地域も含める）
     input_prefectures = set(boundaries.loc[boundaries["municipality"].isin(input_cities), "prefecture"])
     municipalities = summarize_municipalities(
         boundaries[boundaries["prefecture"].isin(input_prefectures)].reset_index(drop=True),
@@ -168,13 +168,13 @@ def main() -> None:
     print(f"Saved: {OUTPUT_PATH}")
     print(f"  {len(merged)} polygons, {merged['municipality'].nunique()} municipalities, {merged['area_m2'].sum():,.1f} m2")
     print(
-        f"  layers: '{ALL_LAYER}'（全体）, '{MUNICIPALITIES_LAYER}'（市町村ごとの集計 {len(municipalities)} 行）"
-        f", 市町村別 {merged['municipality'].nunique()} レイヤー"
+        f"  layers: '{ALL_LAYER}'（全体）, '{MUNICIPALITIES_LAYER}'（地域ごとの集計 {len(municipalities)} 行）"
+        f", 地域別 {merged['municipality'].nunique()} レイヤー"
     )
     if empty_cities:
-        print(f"  warning: 0 件の市町村: {', '.join(empty_cities)}")
+        print(f"  warning: 0 件の地域: {', '.join(empty_cities)}")
     if missing_cities:
-        print(f"  warning: gpkg がない市町村: {', '.join(missing_cities)}")
+        print(f"  warning: gpkg がない地域: {', '.join(missing_cities)}")
 
 
 if __name__ == "__main__":

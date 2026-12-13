@@ -1,6 +1,6 @@
 # 衛星画像の前処理パイプラインのエントリポイント。
 # 各都市のタイル群を utils/tile_group_mosaicker.py でモザイク合成し、
-# utils/group_downsampler.py でダウンサンプルして OUTPUT_ROOT/<市町村>/ に保存する。
+# utils/group_downsampler.py でダウンサンプルして OUTPUT_ROOT/<地域>/ に保存する。
 
 from __future__ import annotations
 
