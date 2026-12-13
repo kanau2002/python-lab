@@ -31,7 +31,12 @@ def _smooth_polygon(polygon: Polygon, iterations: int, tolerance_px: float):
 	return shapely.make_valid(shapely.simplify(smoothed, tolerance_px, preserve_topology=True))
 
 
-def _polygonize_mosaic(path: Path, smooth_iterations: int, simplify_tolerance_px: float) -> dict[str, Any]:
+def _polygonize_mosaic(
+	path: Path,
+	smooth_iterations: int,
+	simplify_tolerance_px: float,
+	min_area_px: float,
+) -> dict[str, Any]:
 	"""モザイクのマスクをポリゴン化し、crop に必要な情報（ファイル名・範囲・解像度）と一緒に返す。
 
 	平滑化はピクセル座標で行い、そのあと経緯度に変換する（EPSG:4326 では経度と緯度で 1 px の度数が違うため）。
@@ -44,13 +49,13 @@ def _polygonize_mosaic(path: Path, smooth_iterations: int, simplify_tolerance_px
 		bounds = src.bounds
 		res = src.res
 
-	polygons = [
-		affine_transform(
-			_smooth_polygon(shape(geom), smooth_iterations, simplify_tolerance_px),
-			[t.a, t.b, t.d, t.e, t.c, t.f],
-		)
-		for geom, _ in rasterio.features.shapes(mask.astype(np.uint8), mask=mask)
-	]
+	polygons = []
+	for geom, _ in rasterio.features.shapes(mask.astype(np.uint8), mask=mask):
+		smoothed = _smooth_polygon(shape(geom), smooth_iterations, simplify_tolerance_px)
+		# 平滑化後の面積が min_area_px 未満のものは、数ピクセルのノイズとして除く
+		if smoothed.area < min_area_px:
+			continue
+		polygons.append(affine_transform(smoothed, [t.a, t.b, t.d, t.e, t.c, t.f]))
 	return {"name": path.name, "bounds": bounds, "res": res, "polygons": polygons}
 
 
@@ -60,8 +65,12 @@ def run_polygonize(
 	log_interval: int,
 	smooth_iterations: int,
 	simplify_tolerance_px: float,
+	min_area_px: float,
 ) -> list[dict[str, Any]]:
-	"""input_dir の全モザイクをポリゴン化して輪郭を平滑化する（座標系は EPSG:4326）。"""
+	"""input_dir の全モザイクをポリゴン化して輪郭を平滑化する（座標系は EPSG:4326）。
+
+	平滑化後の面積が min_area_px（px²）未満のポリゴンは除く。
+	"""
 	tif_files = sorted(p for p in input_dir.glob("*.tif") if not p.name.startswith("._"))
 	if not tif_files:
 		raise FileNotFoundError(f"No tif files found in: {input_dir}")
@@ -70,7 +79,7 @@ def run_polygonize(
 	mosaics = []
 	with ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
 		futures = [
-			executor.submit(_polygonize_mosaic, p, smooth_iterations, simplify_tolerance_px)
+			executor.submit(_polygonize_mosaic, p, smooth_iterations, simplify_tolerance_px, min_area_px)
 			for p in tif_files
 		]
 		for completed, future in enumerate(as_completed(futures), start=1):

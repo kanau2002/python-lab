@@ -12,9 +12,6 @@ SSD_ROOT = Path("/Volumes/T7 Touch")
 INPUT_ROOT = SSD_ROOT / "Google/Parking/3_inference"
 OUTPUT_ROOT = SSD_ROOT / "Google/Parking/4_post-processing"
 
-# area_m2 の計算に使う座標系（出力自体は入力と同じ EPSG:4326）
-METRIC_CRS = "EPSG:6677"   # JGD2011 / Japan Plane Rectangular CS IX (Chiba)
-
 # モザイクは 35×35 タイルを 33 タイル刻みで並べているので、各辺 1 タイルを除いて 33×33 にする
 GROUP_SIZE = 35
 MARGIN_TILES = 1
@@ -23,6 +20,7 @@ MARGIN_TILES = 1
 # SIMPLIFY_TOLERANCE_PX px 以内のずれに収まる頂点を間引く
 SMOOTH_ITERATIONS = 6
 SIMPLIFY_TOLERANCE_PX = 1.0
+MIN_AREA_PX = 25   # 平滑化後の面積がこれ未満（px²）のポリゴンはノイズとして除く。1 px ≈ 0.2 m 四方なので約 1 m²
 
 WORKERS = 4
 LOG_INTERVAL = 1000
@@ -64,14 +62,15 @@ def run_city(city: str) -> None:
 		log_interval=LOG_INTERVAL,
 		smooth_iterations=SMOOTH_ITERATIONS,
 		simplify_tolerance_px=SIMPLIFY_TOLERANCE_PX,
+		min_area_px=MIN_AREA_PX,
 	)
 
 	# Step 2: crop the overlap (35×35 → 33×33 tiles)
 	polygons = overlay_cropper.run_crop(mosaics, group_size=GROUP_SIZE, margin_tiles=MARGIN_TILES)
 
 	# Step 3: merge polygons across mosaic seams and export
-	result = polygon_exporter.run_export(polygons, output_gpkg, metric_crs=METRIC_CRS)
-	print(f"[{city}] {result['polygons']} polygons, {result['area_m2']:,.1f} m2")
+	result = polygon_exporter.run_export(polygons, output_gpkg)
+	print(f"[{city}] {result['polygons']} polygons")
 	print(f"[{city}] finish → {output_gpkg}")
 
 

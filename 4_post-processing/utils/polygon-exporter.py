@@ -6,8 +6,12 @@ import geopandas as gpd
 import shapely
 
 
-def run_export(polygons: gpd.GeoSeries, output_path: Path, metric_crs: str) -> dict[str, float]:
-	"""モザイクの継ぎ目で分かれたポリゴンを結合し、面積（area_m2）を付けて GPKG に書き出す。"""
+def run_export(polygons: gpd.GeoSeries, output_path: Path) -> dict[str, int]:
+	"""モザイクの継ぎ目で分かれたポリゴンを結合し、GPKG に書き出す。
+
+	面積は付けない。市町村の gpkg は境界の外にはみ出して隣と重複しているので、
+	面積は境界で切り取ったあとの結合ツール（others/gpkgs_to_gpkg）で計算する。
+	"""
 	# 各モザイクの core は境界がぴったり一致するので、単純な union で継ぎ目が消える
 	merged = shapely.union_all(polygons.values)
 	gdf = (
@@ -17,9 +21,8 @@ def run_export(polygons: gpd.GeoSeries, output_path: Path, metric_crs: str) -> d
 	)
 	# core の境界に接しただけの線・点は除く
 	gdf = gdf[gdf.geom_type == "Polygon"].reset_index(drop=True)
-	gdf["area_m2"] = gdf.to_crs(metric_crs).area
 
 	output_path.parent.mkdir(parents=True, exist_ok=True)
 	gdf.to_file(output_path, driver="GPKG", layer=output_path.stem)
 
-	return {"polygons": len(gdf), "area_m2": float(gdf["area_m2"].sum())}
+	return {"polygons": len(gdf)}
