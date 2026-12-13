@@ -7,10 +7,12 @@ from types import ModuleType
 
 # 処理する地域（"all" or "浦安市".etc）
 CITY = "all"
+# 処理する対象（"Parking" or "PV"）。入力・出力のフォルダがこれで切り替わる
+TARGET = "Parking"
 
 SSD_ROOT = Path("/Volumes/T7 Touch")
-INPUT_ROOT = SSD_ROOT / "Google/Parking/3_inference"
-OUTPUT_ROOT = SSD_ROOT / "Google/Parking/4_post-processing"
+INPUT_ROOT = SSD_ROOT / f"Google/{TARGET}/3_inference"
+OUTPUT_ROOT = SSD_ROOT / f"Google/{TARGET}/4_post-processing"
 
 # モザイクは 35×35 タイルを 33 タイル刻みで並べているので、各辺 1 タイルを除いて 33×33 にする
 GROUP_SIZE = 35
