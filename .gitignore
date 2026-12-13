@@ -3,9 +3,7 @@
 
 # Python環境
 .env
-bin/
-lib/
-pyvenv.cfg
+.venv/
 __pycache__/
 *.pyc
 *.pyo
