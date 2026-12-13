@@ -57,8 +57,10 @@ def main() -> None:
             base_x = base_x0 + gx * STEP_SIZE
             base_y = base_y0 + gy * STEP_SIZE
 
-            west, south, _, _ = tile_to_bounds(base_x, base_y + STEP_SIZE - 1, ZOOM)
-            _, _, east, north = tile_to_bounds(base_x + STEP_SIZE - 1, base_y, ZOOM)
+            # 前処理のモザイクは base から 35 タイルで、各辺 1 タイルはのりしろ。
+            # 隣と重ならない中心部分（base+1 〜 base+STEP_SIZE）を区画にする。
+            west, south, _, _ = tile_to_bounds(base_x + 1, base_y + STEP_SIZE, ZOOM)
+            _, _, east, north = tile_to_bounds(base_x + STEP_SIZE, base_y + 1, ZOOM)
 
             cell = box(west, south, east, north)
             if city_union.intersects(cell):
