@@ -15,7 +15,7 @@ def main():
     tiles = get_tiles_in_city(CITY, ZOOM_LEVEL)
 
     output_dir = OUTPUT_ROOT / f"{CITY}_downloading"
-    downloader = GoogleMapTilesDownloader(str(output_dir))
+    downloader = GoogleMapTilesDownloader(output_dir)
     
     downloader.download_tiles(tiles, ZOOM_LEVEL, CHECK_START, MAX_TILES)
 

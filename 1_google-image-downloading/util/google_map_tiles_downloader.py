@@ -1,4 +1,3 @@
-import math
 import os
 import io
 import time
@@ -11,23 +10,15 @@ from PIL import Image
 from dotenv import load_dotenv
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 
-
-def tile_to_bounds(x: int, y: int, zoom: int):
-    """タイルの境界ボックスを取得（west, south, east, north）"""
-    n = 2.0 ** zoom
-    west = x / n * 360.0 - 180.0
-    east = (x + 1) / n * 360.0 - 180.0
-    north = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / n))))
-    south = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + 1) / n))))
-    return (west, south, east, north)
+from util.tiles_coordinate_calculator import tile_to_bounds
 
 
 class GoogleMapTilesDownloader:
 
-    def __init__(self, output_dir: str = "output"):
+    def __init__(self, output_dir: Path):
         load_dotenv()
         self.api_key = os.getenv("API_KEY")
-        self.output_dir = Path(output_dir)
+        self.output_dir = output_dir
         self.base_url = "https://tile.googleapis.com/v1/2dtiles"
         self.session_url = "https://tile.googleapis.com/v1/createSession"
 
@@ -76,7 +67,7 @@ class GoogleMapTilesDownloader:
                     raise
                 time.sleep(2 ** attempt)  # 1, 2, 4, 8秒と増加
 
-    def download_tiles(self, tiles: list, zoom: int, check_start: str = "all", max_tiles: str = "free"):
+    def download_tiles(self, tiles: list, zoom: int, check_start: str, max_tiles: str):
         start_index = 0 if check_start == "all" else int(check_start)
         existing_files = {
             path.name for path in self.output_dir.glob(f"tile_z{zoom}_x*_y*.tif")

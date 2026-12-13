@@ -1,6 +1,6 @@
 # 衛星画像の前処理パイプラインのエントリポイント。
 # 各都市のタイル群を tile-group-mosaicker.py でモザイク合成し、
-# group-downsampler.py でダウンサンプルして mosaic-groups/ に保存する。
+# group-downsampler.py でダウンサンプルして OUTPUT_ROOT/<市町村>/ に保存する。
 
 from __future__ import annotations
 
@@ -18,6 +18,14 @@ HDD_ROOT = Path("/Volumes/HDPH-UTV")
 SSD_ROOT = Path("/Volumes/T7 Touch")
 INPUT_ROOT = HDD_ROOT / "Google/1_google-satellite-image"
 OUTPUT_ROOT = SSD_ROOT / "Google/2_pre-processing"
+
+# 35×35 タイルのモザイクを 33 タイル刻みで並べる（隣のモザイクと各辺 1 タイルずつ重なる）
+GROUP_SIZE = 35
+STEP_SIZE = GROUP_SIZE - 2
+TARGET_RESOLUTION_M = 0.2   # ダウンサンプル後の解像度（m/px）
+
+TILE_READ_WORKERS = 32
+LOG_INTERVAL = 10
 
 
 def _load_module(module_name: str, file_path: Path) -> ModuleType:
@@ -53,9 +61,18 @@ def run_city(city: str) -> None:
 	created = 0
 	t0 = time.perf_counter()
 
-	for mosaic_array, bounds, group_id, base_x, base_y in group_mosaicker.iter_mosaic_groups(input_dir):
+	mosaic_groups = group_mosaicker.iter_mosaic_groups(
+		input_dir,
+		group_size=GROUP_SIZE,
+		step_size=STEP_SIZE,
+		workers=TILE_READ_WORKERS,
+		log_interval=LOG_INTERVAL,
+	)
+	for mosaic_array, bounds, group_id, base_x, base_y in mosaic_groups:
 		output_path = mosaic_group_dir / f"mosaic_group_{group_id:03d}_x{base_x}_y{base_y}.tif"
-		group_downsampler.downsample_group_array(mosaic_array, bounds, output_path)
+		group_downsampler.downsample_group_array(
+			mosaic_array, bounds, output_path, target_resolution_m=TARGET_RESOLUTION_M
+		)
 		created += 1
 		print(f"  saved group_{group_id:03d} (total saved: {created}, elapsed: {time.perf_counter() - t0:.1f}s)")
 		del mosaic_array

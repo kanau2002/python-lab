@@ -1,7 +1,6 @@
 # 衛星画像タイル群をグループ単位のモザイク画像に合成するモジュール。
-# tile_z{zoom}_x{x}_y{y}.tif 形式のタイルを GROUP_SIZE×GROUP_SIZE のグリッドで
-# 結合し、GeoTIFF として出力する。iter_mosaic_groups() でメモリ上に配列を
-# yield することで、中間ファイルなしに後段の処理へ渡すことができる。
+# tile_z{zoom}_x{x}_y{y}.tif 形式のタイルを group_size×group_size のグリッドで結合し、
+# iter_mosaic_groups() でメモリ上の配列として yield する（中間ファイルは作らない）。
 
 from __future__ import annotations
 
@@ -14,11 +13,6 @@ import numpy as np
 import tifffile
 
 TILE_FILENAME_PATTERN = re.compile(r"tile_z(\d+)_x(\d+)_y(\d+)\.tif$")
-
-GROUP_SIZE = 35
-STEP_SIZE = GROUP_SIZE - 2
-LOG_INTERVAL = 10
-TILE_READ_WORKERS = 32
 
 
 def parse_tile_filename(filename: str) -> tuple[int, int, int] | None:
@@ -70,6 +64,7 @@ def _build_mosaic_array(
 	zoom: int,
 	group_size: int,
 	tile_size: int,
+	workers: int,
 ) -> tuple[np.ndarray, tuple[float, float, float, float]] | None:
 	jobs = [
 		(i, j, path)
@@ -83,7 +78,7 @@ def _build_mosaic_array(
 	output_size = group_size * tile_size
 	mosaic = np.zeros((4, output_size, output_size), dtype=np.uint8)
 
-	with ThreadPoolExecutor(max_workers=TILE_READ_WORKERS) as executor:
+	with ThreadPoolExecutor(max_workers=workers) as executor:
 		future_to_pos = {executor.submit(_read_tile, path): (i, j) for i, j, path in jobs}
 		for future in as_completed(future_to_pos):
 			i, j = future_to_pos[future]
@@ -99,8 +94,10 @@ def _build_mosaic_array(
 
 def iter_mosaic_groups(
 	input_dir: Path,
-	group_size: int = GROUP_SIZE,
-	step_size: int = STEP_SIZE,
+	group_size: int,
+	step_size: int,
+	workers: int,
+	log_interval: int,
 ):
 	if not input_dir.exists() or not input_dir.is_dir():
 		raise FileNotFoundError(f"Input directory not found: {input_dir}")
@@ -136,19 +133,17 @@ def iter_mosaic_groups(
 	total_groups = x_groups * y_groups
 
 	group_id = 0
-	processed = 0
 
 	for gx in range(x_groups):
 		for gy in range(y_groups):
 			base_x = min_x - 1 + gx * step_size
 			base_y = min_y - 1 + gy * step_size
 
-			result = _build_mosaic_array(tiles_dict, base_x, base_y, zoom_level, group_size, tile_size)
+			result = _build_mosaic_array(tiles_dict, base_x, base_y, zoom_level, group_size, tile_size, workers)
 			if result is not None:
 				mosaic_array, bounds = result
 				yield mosaic_array, bounds, group_id, base_x, base_y
 
 			group_id += 1
-			processed += 1
-			if processed % LOG_INTERVAL == 0 or processed == total_groups:
-				print(f"Mosaicking progress: {processed}/{total_groups}")
+			if group_id % log_interval == 0 or group_id == total_groups:
+				print(f"Mosaicking progress: {group_id}/{total_groups}")

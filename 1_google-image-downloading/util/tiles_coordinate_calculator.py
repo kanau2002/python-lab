@@ -31,7 +31,7 @@ def get_tiles_in_city(city_name: str, zoom: int):
     if city_data.empty:
         return []
     
-    polygon = city_data.geometry.unary_union
+    polygon = city_data.geometry.union_all()
     min_lon, min_lat, max_lon, max_lat = polygon.bounds
     
     x_west, y_north = lat_lon_to_tile(max_lat, min_lon, zoom)
