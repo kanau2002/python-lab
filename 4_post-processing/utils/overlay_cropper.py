@@ -11,7 +11,7 @@ from shapely.geometry import box
 
 
 def _tile_to_bounds(x: int, y: int, zoom: int) -> tuple[float, float, float, float]:
-	"""XYZ タイル番号の範囲（west, south, east, north）を経緯度で返す。tile-group-mosaicker と同じ式。"""
+	"""XYZ タイル番号の範囲（west, south, east, north）を経緯度で返す。tile_group_mosaicker と同じ式。"""
 	n = 2.0 ** zoom
 	west = x / n * 360.0 - 180.0
 	east = (x + 1) / n * 360.0 - 180.0

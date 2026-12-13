@@ -10,7 +10,7 @@ from PIL import Image
 from dotenv import load_dotenv
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 
-from util.tiles_coordinate_calculator import tile_to_bounds
+from utils.tiles_coordinate_calculator import tile_to_bounds
 
 
 class GoogleMapTilesDownloader:

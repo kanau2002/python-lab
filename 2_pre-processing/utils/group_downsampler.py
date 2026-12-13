@@ -1,5 +1,5 @@
 # モザイクグループ画像を目標解像度（main.py の TARGET_RESOLUTION_M）にダウンサンプルするモジュール。
-# tile-group-mosaicker.py が生成した numpy 配列を受け取り、Lanczos リサンプルして GeoTIFF として保存する。
+# tile_group_mosaicker.py が生成した numpy 配列を受け取り、Lanczos リサンプルして GeoTIFF として保存する。
 
 from __future__ import annotations
 

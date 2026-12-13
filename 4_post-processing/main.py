@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-import importlib.util
-import sys
 from pathlib import Path
-from types import ModuleType
+
+from utils.mask_polygonizer import run_polygonize
+from utils.overlay_cropper import run_crop
+from utils.polygon_exporter import run_export
 
 # 処理する地域（"all" or "浦安市".etc）
 CITY = "all"
@@ -28,22 +29,6 @@ WORKERS = 4
 LOG_INTERVAL = 1000
 
 
-def _load_module(module_name: str, file_path: Path) -> ModuleType:
-	spec = importlib.util.spec_from_file_location(module_name, file_path)
-	if spec is None or spec.loader is None:
-		raise ImportError(f"Failed to load module spec for: {file_path}")
-	module = importlib.util.module_from_spec(spec)
-	sys.modules[module_name] = module
-	spec.loader.exec_module(module)
-	return module
-
-
-base_dir = Path(__file__).resolve().parent
-mask_polygonizer = _load_module("mask_polygonizer_module", base_dir / "utils" / "mask-polygonizer.py")
-overlay_cropper = _load_module("overlay_cropper_module", base_dir / "utils" / "overlay-cropper.py")
-polygon_exporter = _load_module("polygon_exporter_module", base_dir / "utils" / "polygon-exporter.py")
-
-
 def run_city(city: str) -> None:
 	input_dir = INPUT_ROOT / city
 	if not input_dir.exists():
@@ -58,7 +43,7 @@ def run_city(city: str) -> None:
 	print(f"[{city}] start")
 
 	# Step 1: polygonize each mosaic
-	mosaics = mask_polygonizer.run_polygonize(
+	mosaics = run_polygonize(
 		input_dir,
 		workers=WORKERS,
 		log_interval=LOG_INTERVAL,
@@ -68,10 +53,10 @@ def run_city(city: str) -> None:
 	)
 
 	# Step 2: crop the overlap (35×35 → 33×33 tiles)
-	polygons = overlay_cropper.run_crop(mosaics, group_size=GROUP_SIZE, margin_tiles=MARGIN_TILES)
+	polygons = run_crop(mosaics, group_size=GROUP_SIZE, margin_tiles=MARGIN_TILES)
 
 	# Step 3: merge polygons across mosaic seams and export
-	result = polygon_exporter.run_export(polygons, output_gpkg)
+	result = run_export(polygons, output_gpkg)
 	print(f"[{city}] {result['polygons']} polygons")
 	print(f"[{city}] finish → {output_gpkg}")
 

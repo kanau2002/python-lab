@@ -1,14 +1,14 @@
 # 衛星画像の前処理パイプラインのエントリポイント。
-# 各都市のタイル群を tile-group-mosaicker.py でモザイク合成し、
-# group-downsampler.py でダウンサンプルして OUTPUT_ROOT/<市町村>/ に保存する。
+# 各都市のタイル群を utils/tile_group_mosaicker.py でモザイク合成し、
+# utils/group_downsampler.py でダウンサンプルして OUTPUT_ROOT/<市町村>/ に保存する。
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 import time
 from pathlib import Path
-from types import ModuleType
+
+from utils.group_downsampler import downsample_group_array
+from utils.tile_group_mosaicker import iter_mosaic_groups
 
 
 # 処理する地域（"all" or "浦安市".etc）
@@ -26,21 +26,6 @@ TARGET_RESOLUTION_M = 0.2   # ダウンサンプル後の解像度（m/px）
 
 TILE_READ_WORKERS = 32
 LOG_INTERVAL = 10
-
-
-def _load_module(module_name: str, file_path: Path) -> ModuleType:
-	spec = importlib.util.spec_from_file_location(module_name, file_path)
-	if spec is None or spec.loader is None:
-		raise ImportError(f"Failed to load module spec for: {file_path}")
-	module = importlib.util.module_from_spec(spec)
-	sys.modules[module_name] = module
-	spec.loader.exec_module(module)
-	return module
-
-
-base_dir = Path(__file__).resolve().parent
-group_mosaicker = _load_module("tile_group_mosaicker_module", base_dir / "utils" / "tile-group-mosaicker.py")
-group_downsampler = _load_module("group_downsampler_module", base_dir / "utils" / "group-downsampler.py")
 
 
 def run_city(city: str) -> None:
@@ -61,7 +46,7 @@ def run_city(city: str) -> None:
 	created = 0
 	t0 = time.perf_counter()
 
-	mosaic_groups = group_mosaicker.iter_mosaic_groups(
+	mosaic_groups = iter_mosaic_groups(
 		input_dir,
 		group_size=GROUP_SIZE,
 		step_size=STEP_SIZE,
@@ -70,9 +55,7 @@ def run_city(city: str) -> None:
 	)
 	for mosaic_array, bounds, group_id, base_x, base_y in mosaic_groups:
 		output_path = mosaic_group_dir / f"mosaic_group_{group_id:03d}_x{base_x}_y{base_y}.tif"
-		group_downsampler.downsample_group_array(
-			mosaic_array, bounds, output_path, target_resolution_m=TARGET_RESOLUTION_M
-		)
+		downsample_group_array(mosaic_array, bounds, output_path, target_resolution_m=TARGET_RESOLUTION_M)
 		created += 1
 		print(f"  saved group_{group_id:03d} (total saved: {created}, elapsed: {time.perf_counter() - t0:.1f}s)")
 		del mosaic_array

@@ -1,5 +1,5 @@
 # google-satellite_20cm.tif を目標解像度（0.5 m/px）にダウンサンプルするスクリプト。
-# 2_pre-processing/utils/group-downsampler.py と同じ手法で、地上距離から目標ピクセル数を算出し、
+# 2_pre-processing/utils/group_downsampler.py と同じ手法で、地上距離から目標ピクセル数を算出し、
 # Lanczos リサンプルして同じ bounds の GeoTIFF として保存する。
 
 from __future__ import annotations

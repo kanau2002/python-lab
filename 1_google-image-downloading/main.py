@@ -1,6 +1,6 @@
 from pathlib import Path
-from util.tiles_coordinate_calculator import get_tiles_in_city
-from util.google_map_tiles_downloader import GoogleMapTilesDownloader
+from utils.tiles_coordinate_calculator import get_tiles_in_city
+from utils.google_map_tiles_downloader import GoogleMapTilesDownloader
 
 # ダウンロードする地域（"浦安市".etc）
 CITY = "酒々井町"

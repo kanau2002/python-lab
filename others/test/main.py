@@ -45,7 +45,7 @@ POSTPROCESS_PATH = BASE_DIR / "input" / "post-processing" / f"{TOWN_NAME}.gpkg"
 OUTPUT_DIR = BASE_DIR / "output"   # 結果は OUTPUT_DIR / <inference | post-processing> / TOWN_NAME に保存する
 
 PROJ_CRS = 6677      # 平面直角座標系（JGD2011 第9系）。面積はこの座標系で測る
-GROUP_SIZE = 35      # モザイク 1 枚の一辺のタイル数（tile-group-mosaicker と同じ）
+GROUP_SIZE = 35      # モザイク 1 枚の一辺のタイル数（tile_group_mosaicker と同じ）
 MARGIN_TILES = 1     # 隣のモザイクと重なっている各辺のタイル数
 
 COLOR_TP = "#00cc00"
@@ -67,7 +67,7 @@ SUMMARY_KEYS = ["IoU", "Precision", "Recall", "F1", "Accuracy", "Area_ratio_Pred
 # 予測の読み込み
 # =============================
 def tile_to_bounds(x: int, y: int, zoom: int) -> tuple[float, float, float, float]:
-    """XYZ タイル番号の範囲（west, south, east, north）を経緯度で返す。tile-group-mosaicker と同じ式。"""
+    """XYZ タイル番号の範囲（west, south, east, north）を経緯度で返す。tile_group_mosaicker と同じ式。"""
     n = 2.0 ** zoom
     west = x / n * 360.0 - 180.0
     east = (x + 1) / n * 360.0 - 180.0
