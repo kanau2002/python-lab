@@ -11,6 +11,7 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import pyogrio
 import pyproj
 import shapely
 
@@ -156,6 +157,10 @@ def main() -> None:
         ellipsoid=ELLIPSOID,
     )
     missing_cities = sorted(set(municipalities["municipality"]) - input_cities)
+
+    # 書き込み中に merged.gpkg-journal ができないよう、SQLite のジャーナルをメモリに置く。
+    # 途中で止まると gpkg が壊れることがあるが、毎回作り直すので再実行すればよい
+    pyogrio.set_gdal_config_options({"OGR_SQLITE_JOURNAL": "MEMORY"})
 
     # 前回の出力に古いレイヤーが残らないよう、毎回作り直す
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
