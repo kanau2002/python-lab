@@ -29,3 +29,6 @@ __pycache__/
 *.xml
 *.aux.xml
 output.pdf
+
+# モデルの重み（超解像の重みは main.py が配布元から自動でダウンロードする）
+*.pth
