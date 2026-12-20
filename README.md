@@ -69,8 +69,8 @@ python 4_post-processing/main.py
 
 | TARGET | モデル |
 |---|---|
-| Parking | `r50_imnet_aug-rotation-flip_sche_lr1e-4_s0_20261122_090440_best.pth` |
-| PV | `r50_imnet_aug-rotation-flip_sche_lr1e-4_s0_PV_best.pth` |
+| Parking | `r50_imnet_s0_sche-p10_lr1e-4_adamw-wd1e-2_aug-rotation-flip_20261215_100532_best.pth` |
+| PV | `PV_r50_imnet_s0_sche-p10_lr1e-4_adamw-wd1e-2_aug-rotation-flip_20261215_130049_best.pth` |
 
 ### 4. 後処理（`4_post-processing/`）
 
