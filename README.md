@@ -8,7 +8,7 @@ Google Map Tiles API で取得した衛星画像を前処理し、推論結果�
 |---|---|---|---|
 | 1 | 画像取得 | `1_google-image-downloading/` | zoom 20 の 256×256 px タイルを取得 |
 | 2 | 前処理 | `2_pre-processing/` | 35×35 タイルのモザイクを作り、0.2 m/px に縮小 |
-| 3 | 推論 | Google Colab（A100 GPU） | モザイクごとにマスクを推論 |
+| 3 | 推論 | Google Colab（L4 GPU） | モザイクごとにマスクを推論 |
 | 4 | 後処理 | `4_post-processing/` | マスクをポリゴン化し、地域ごとの GeoPackage にする |
 
 推論（3）のコードはこのリポジトリにはありません。
@@ -62,7 +62,7 @@ python 4_post-processing/main.py
 - Lanczos で 0.2 m/px に縮小する
 - 出力フォルダにファイルがある地域は、処理済みとして飛ばす
 
-### 3. 推論（Google Colab、A100 GPU）
+### 3. 推論（Google Colab、L4 GPU）
 
 - 入力：`/Volumes/T7 Touch/Google/2_pre-processing/<地域>/`
 - 出力：`/Volumes/T7 Touch/Google/<TARGET>/3_inference/<地域>/`
